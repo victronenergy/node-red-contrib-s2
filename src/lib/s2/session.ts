@@ -484,6 +484,8 @@ export class S2Session {
   }
 
   private _awaitRevoked (messageId: string, instructionId: string): void {
+    // A CEM may resend a revoke it got no answer for yet; the first one's timer answers both.
+    if (this._pendingRevokes.has(messageId)) return
     const timer = setTimeout(() => {
       this._pendingRevokes.delete(messageId)
       this._send(makeReceptionStatus(messageId, ReceptionStatusResult.PERMANENT_ERROR, `Instruction ${instructionId} was not revoked`))

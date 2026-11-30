@@ -880,6 +880,17 @@ describe('S2Session RevokeObject', () => {
       expect(sent(onSend)).toEqual(['REVOKED', 'rv1 OK', 'rv2 PERMANENT_ERROR'])
     })
 
+    it('answers a resent revoke once', () => {
+      const { session, onSend } = connectedSession()
+
+      session.handleMessage(raw(revoke('rv1')))
+      session.handleMessage(raw(revoke('rv1')))
+      session.sendInstructionStatus('instr-1', InstructionStatus.REVOKED)
+      jest.advanceTimersByTime(2000)
+
+      expect(sent(onSend)).toEqual(['REVOKED', 'rv1 OK'])
+    })
+
     it('answers nothing after dispose', () => {
       const { session, onSend } = connectedSession()
 
