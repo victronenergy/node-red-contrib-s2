@@ -56,7 +56,7 @@ function makeConfig (): FRBCConfig {
   }
 }
 
-function setup (config: FRBCConfig = makeConfig(), context: Record<string, unknown> = {}) {
+function setup (config: FRBCConfig = makeConfig(), context: Record<string, unknown> = {}, autoConfirmInstructions = false) {
   const instructions: NodeMessage[] = []
   const commands: Array<Record<string, unknown>> = []
   const statuses: Array<Record<string, unknown>> = []
@@ -68,7 +68,8 @@ function setup (config: FRBCConfig = makeConfig(), context: Record<string, unkno
     onStatus: (s) => statuses.push(s as Record<string, unknown>),
     onWarn: (m) => warnings.push(m),
     getContextValue: (key) => context[key],
-    setContextValue: (key, value) => { context[key] = value }
+    setContextValue: (key, value) => { context[key] = value },
+    autoConfirmInstructions
   })
   const input = (msg: NodeMessage): jest.Mock => {
     const done = jest.fn()
@@ -893,5 +894,37 @@ describe('FRBCController - instruction lifecycle (every instruction ends in a fi
     select('cem-1')
     for (let i = 0; i <= 50; i++) instruct('cem-1', { id: `i${i}`, actuator_id: 'hp', operation_mode: 'hp-on' })
     expect(statuses(commands)).toEqual(['i0:ABORTED'])
+  })
+})
+
+describe('FRBCController - autoConfirmInstructions', () => {
+  it('confirms an emitted instruction as if the flow sent ActuatorConfirmation', () => {
+    const { select, instruct, instructions, commands, context } = setup(makeConfig(), {}, true)
+    select('cem-1')
+    commands.length = 0
+    instruct('cem-1', { actuator_id: 'hp', operation_mode: 'hp-on', operation_mode_factor: 0.5 })
+
+    expect(instructions[instructions.length - 1].topic).toBe('ActuatorInstruction')
+    expect(commands).toEqual([
+      { command: 'UpdateStatus', cemId: 'cem-1', controlType: 'FILL_RATE_BASED_CONTROL', frbc: { actuatorStatuses: [{ actuatorId: 'hp', activeOperationModeId: 'hp-on', operationModeFactor: 0.5 }] } },
+      { command: 'InstructionStatus', cemId: 'cem-1', instructionId: 'instr-1', status: 'SUCCEEDED' }
+    ])
+    expect(context.s2FrbcOpenInstructions).toEqual({})
+  })
+
+  it('does not confirm an instruction it aborts', () => {
+    const { select, instruct, commands } = setup(makeConfig(), {}, true)
+    select('cem-1')
+    commands.length = 0
+    instruct('cem-1', { actuator_id: 'hp', operation_mode: 'hp-turbo' })
+    expect(commands).toEqual([{ command: 'InstructionStatus', cemId: 'cem-1', instructionId: 'instr-1', status: 'ABORTED' }])
+  })
+
+  it('waits for the flow by default', () => {
+    const { select, instruct, commands } = setup()
+    select('cem-1')
+    commands.length = 0
+    instruct('cem-1', { actuator_id: 'hp', operation_mode: 'hp-on' })
+    expect(commands).toEqual([])
   })
 })

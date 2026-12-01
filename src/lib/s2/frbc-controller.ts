@@ -62,7 +62,7 @@ const DEVICE_STATE_KEY = 's2FrbcState'
 const OPEN_INSTRUCTIONS_KEY = 's2FrbcOpenInstructions'
 // Bounds openInstructions when a CEM keeps instructing without the flow ever confirming.
 const MAX_OPEN_INSTRUCTIONS = 50
-const FLOW_TOPICS = ['StorageStatus', 'ActuatorConfirmation', 'UsageForecast', 'FillLevelTargetProfile', 'TimerStatus']
+export const FLOW_TOPICS = ['StorageStatus', 'ActuatorConfirmation', 'UsageForecast', 'FillLevelTargetProfile', 'TimerStatus']
 
 function label (item: { id: string, diagnostic_label?: string }): string {
   return item.diagnostic_label || item.id
@@ -259,6 +259,10 @@ export interface FRBCControllerOptions {
   onWarn: (message: string) => void
   getContextValue: (key: string) => unknown
   setContextValue: (key: string, value: unknown) => void
+  /** Confirm every emitted ActuatorInstruction right away, as if the flow sent an
+   * ActuatorConfirmation for it. For a device that can't report its own state; a flow that
+   * confirms what the hardware really did should leave this off. Defaults to false. */
+  autoConfirmInstructions?: boolean
 }
 
 /**
@@ -606,6 +610,9 @@ export class FRBCController {
       cemId,
       rawS2Message: instr
     })
+    if (this.opts.autoConfirmInstructions) {
+      this.handleActuatorConfirmation({ actuator: actuator.id, operationMode: mode.id, factor }, () => [cemId])
+    }
   }
 
   // s2-rm already answers a revoke for an instruction it still holds (execution_time not reached).

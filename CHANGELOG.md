@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `s2-resource`: FRBC as a built-in control type, next to OMBC and None. Pick a preset (battery, hot water boiler, heat pump buffer or custom), enter the capacity or tank volume and the power range of each operation mode, and the node works out the fill rates. The fill level goes in as a plain number on the input; instructions come out as in `s2-frbc`, confirmed by the flow or by the new *Auto-confirm instructions* option. More complex setups can edit the JSON, or use `s2-frbc`. New example: `s2-resource-frbc-boiler`. (#125)
+
 ### Fixed
 
 - `s2-rm` and `s2-resource` accepted a `RevokeObject` whose `object_type` named another control type than the open instruction with that ID. A queued instruction was then revoked anyway, and one already passed on to the flow got OK without a `REVOKED`. They now answer such a revoke with `PERMANENT_ERROR`. (#123)
