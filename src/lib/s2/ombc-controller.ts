@@ -91,6 +91,12 @@ export class OMBCController {
     this.opts.setContextValue(DEFAULT_STATUS_KEY, status)
   }
 
+  // False also for a mode no longer configured, such as one deleted before a redeploy.
+  hasDefaultStatus (): boolean {
+    const modeId = this.getDefaultStatus()?.activeOperationModeId
+    return ((this.systemDescription.operationModes || []) as Array<Record<string, unknown>>).some(m => m.id === modeId)
+  }
+
   // Resolves a mode identifier from payload down to a configured mode's canonical id.
   // Accepts new format (id/index/label) and legacy format (confirmedOperationModeId/Index/Label).
   // Priority id > index > label when more than one is present (rather than requiring exactly
@@ -396,18 +402,13 @@ export class OMBCController {
     const factor = payload.factor ?? payload.operationModeFactor
     const operationModeFactor = typeof factor === 'number' ? factor : 1
 
-    if (!cemId) {
-      // No CEM currently has OMBC selected (pre-connection, or after a disconnect) - store as
-      // the default status for whichever CEM next selects OMBC, per "Pre-connection default
-      // status" in the spec.
+    if (!cemId || !this.confirmMode(cemId, modeId, operationModeFactor)) {
+      // This CEM, or no CEM at all, has OMBC selected (pre-connection, after a disconnect, or
+      // deselected) - store as the default status for the next selection of OMBC, per
+      // "Pre-connection default status" in the spec.
       this.setDefaultStatus({ activeOperationModeId: modeId, operationModeFactor })
-      this.opts.onStatus({ fill: 'blue', shape: 'dot', text: `default: ${this.modeLabelOrId(modeId)}` })
-      done()
-      return
-    }
-
-    if (!this.confirmMode(cemId, modeId, operationModeFactor)) {
-      this.opts.onStatus({ fill: 'yellow', shape: 'ring', text: 'OMBC not selected - confirm ignored' })
+      const text = `default: ${this.modeLabelOrId(modeId)}`
+      this.opts.onStatus(cemId ? { fill: 'yellow', shape: 'ring', text: `OMBC not selected - ${text}` } : { fill: 'blue', shape: 'dot', text })
     }
     done()
   }
@@ -436,7 +437,7 @@ export class OMBCController {
       }
     }
     this.setPersistedStatus(cemId, status)
-    // The device's mode, also for this CEM's next selection of OMBC: deselecting clears its status.
+    // The device's mode, also for this CEM's next selection of OMBC: deselecting or disconnecting clears its status.
     this.setDefaultStatus({ activeOperationModeId: modeId, operationModeFactor })
     state.awaitingConfirmation = false
     this.opts.onStatus({ fill: 'green', shape: 'dot', text: `Confirmed: ${this.modeLabelOrId(modeId)}` })
@@ -456,6 +457,9 @@ export class OMBCController {
     if (topic === 'Disconnected' && cemId) {
       const state = this.cemStates.get(cemId)
       if (state) state.selectedControlType = null
+      // The device may change mode while the CEM is away. Drop its status, so that it gets the
+      // default, the mode confirmed last, when it selects OMBC again.
+      this.clearPersistedStatus(cemId)
       done()
       return
     }

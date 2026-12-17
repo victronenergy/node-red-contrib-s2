@@ -400,8 +400,12 @@ export = function (RED: NodeRedApp): void {
       // Seeds the "Pre-connection default status" (see control-type-ombc spec) at deploy
       // time, so a CEM selecting OMBC gets an initial OMBC.Status without the flow author
       // having to wire a separate Inject/Confirm node for the common case of "always start
-      // in this mode".
-      if (config.defaultOperationModeId) {
+      // in this mode". A redeploy keeps the mode confirmed last, as the device may no longer be
+      // in the default mode, unless the default mode itself was changed.
+      const seededModeKey = 's2ResourceSeededDefaultMode'
+      if (config.defaultOperationModeId &&
+          (config.defaultOperationModeId !== node.context().get(seededModeKey) || !controller.hasDefaultStatus())) {
+        node.context().set(seededModeKey, config.defaultOperationModeId)
         controller.handleInput({ payload: { confirmedOperationModeId: config.defaultOperationModeId } }, (err?: Error) => {
           if (err) node.error(`s2-resource: default mode: ${err.message}`)
         })
