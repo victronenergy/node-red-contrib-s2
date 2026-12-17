@@ -403,10 +403,13 @@ export = function (RED: NodeRedApp): void {
       // in this mode". A redeploy keeps the mode confirmed last, as the device may no longer be
       // in the default mode, unless the default mode itself was changed.
       const defaultModeKey = 's2ResourceDefaultMode'
-      const defaultModeChanged = config.defaultOperationModeId !== node.context().get(defaultModeKey)
-      node.context().set(defaultModeKey, config.defaultOperationModeId)
-      if (config.defaultOperationModeId && (defaultModeChanged || !controller.hasDefaultStatus())) {
-        controller.handleInput({ payload: { confirmedOperationModeId: config.defaultOperationModeId } }, (err?: Error) => {
+      const defaultMode = config.defaultOperationModeId || ''
+      const previousDefaultMode = node.context().get(defaultModeKey)
+      node.context().set(defaultModeKey, defaultMode)
+      // No record yet, as on the first deploy after an upgrade, is no change: the stored mode decides.
+      const defaultModeChanged = previousDefaultMode !== undefined && defaultMode !== previousDefaultMode
+      if (defaultMode && (defaultModeChanged || !controller.hasDefaultStatus())) {
+        controller.handleInput({ payload: { confirmedOperationModeId: defaultMode } }, (err?: Error) => {
           if (err) node.error(`s2-resource: default mode: ${err.message}`)
         })
       }
