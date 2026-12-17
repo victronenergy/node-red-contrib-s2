@@ -164,6 +164,10 @@ When a CEM sends `SelectControlType` for anything other than `OPERATION_MODE_BAS
 - **WHEN** a CEM disconnects, the flow confirms a mode, and the CEM reconnects and reselects OMBC
 - **THEN** `s2-ombc` sends `UpdateStatus` with the mode confirmed while it was disconnected
 
+#### Scenario: Stored mode no longer configured
+- **WHEN** the mode of a persisted or default status was deleted from the system description before a redeploy, and a CEM selects OMBC
+- **THEN** `s2-ombc` ignores that status, as if it had none
+
 ### Requirement: Default operation modes
 `s2-ombc-config`'s friendly editor SHALL pre-populate a "Standby/off" operation mode (zero power on all phases) for a configuration with no existing operation modes, and SHALL prevent it from being removed while in friendly mode.
 

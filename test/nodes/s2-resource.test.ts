@@ -784,6 +784,39 @@ describe('s2-resource - Control type: OMBC', () => {
     expect(status!.payload.message.active_operation_mode_id).toBe('mode-on')
   })
 
+  it('reports no deleted mode after a redeploy that kept the CEM\'s status', () => {
+    const sd = JSON.parse(OMBC_SYSTEM_DESCRIPTION)
+    const nodeContext = {}
+    const withOn = setupNode({ transport: 'external', controlType: 'ombc', systemDescription: JSON.stringify({ ...sd, operationModes: [...sd.operationModes, { ...sd.operationModes[0], id: 'mode-on' }] }) }, DEFAULT_CEM_CONFIG, DEFAULT_DBUS_CONFIG, nodeContext)
+    connectAndSelectOmbc(withOn.handlers)
+    withOn.handlers.input({ topic: 'ModeConfirmation', payload: { id: 'mode-on' } }, jest.fn(), jest.fn())
+
+    const { node, handlers } = setupNode({ transport: 'external', controlType: 'ombc', systemDescription: OMBC_SYSTEM_DESCRIPTION }, DEFAULT_CEM_CONFIG, DEFAULT_DBUS_CONFIG, nodeContext)
+    connectAndSelectOmbc(handlers)
+
+    const status = outputAt(node, 0).find((m) => {
+      const payload = (m as { payload?: { message?: { message_type?: string } } }).payload
+      return payload?.message?.message_type === MessageType.OMBC_STATUS
+    })
+    expect(status).toBeUndefined()
+  })
+
+  it('keeps the mode confirmed last on the first deploy after an upgrade', () => {
+    const sd = JSON.parse(OMBC_SYSTEM_DESCRIPTION)
+    const systemDescription = JSON.stringify({ ...sd, operationModes: [...sd.operationModes, { ...sd.operationModes[0], id: 'mode-on' }] })
+    // A context kept by an earlier version: the mode confirmed last, and no record of the Default mode.
+    const nodeContext = { s2OmbcDefaultStatus: { activeOperationModeId: 'mode-on', operationModeFactor: 1 } }
+
+    const { node, handlers } = setupNode({ transport: 'external', controlType: 'ombc', systemDescription, defaultOperationModeId: 'mode-standby' }, DEFAULT_CEM_CONFIG, DEFAULT_DBUS_CONFIG, nodeContext)
+    connectAndSelectOmbc(handlers)
+
+    const status = outputAt(node, 0).find((m) => {
+      const payload = (m as { payload?: { message?: { message_type?: string } } }).payload
+      return payload?.message?.message_type === MessageType.OMBC_STATUS
+    }) as { payload: { message: { active_operation_mode_id: string } } } | undefined
+    expect(status!.payload.message.active_operation_mode_id).toBe('mode-on')
+  })
+
   it('confirms the default mode again after a redeploy that deleted the mode confirmed last', () => {
     const sd = JSON.parse(OMBC_SYSTEM_DESCRIPTION)
     const nodeContext = {}

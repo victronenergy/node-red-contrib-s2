@@ -71,8 +71,14 @@ export class OMBCController {
     return state
   }
 
+  // A stored status for a mode deleted before a redeploy no longer describes the device.
+  private configuredStatus (status: OMBCStatusConfig | undefined): OMBCStatusConfig | null {
+    const modes = (this.systemDescription.operationModes || []) as Array<Record<string, unknown>>
+    return status && modes.some(m => m.id === status.activeOperationModeId) ? status : null
+  }
+
   private getPersistedStatus (cemId: string): OMBCStatusConfig | null {
-    return (this.opts.getContextValue(PERSISTED_STATUS_KEY_PREFIX + cemId) as OMBCStatusConfig | undefined) || null
+    return this.configuredStatus(this.opts.getContextValue(PERSISTED_STATUS_KEY_PREFIX + cemId) as OMBCStatusConfig | undefined)
   }
 
   private setPersistedStatus (cemId: string, status: OMBCStatusConfig): void {
@@ -84,17 +90,15 @@ export class OMBCController {
   }
 
   private getDefaultStatus (): OMBCStatusConfig | null {
-    return (this.opts.getContextValue(DEFAULT_STATUS_KEY) as OMBCStatusConfig | undefined) || null
+    return this.configuredStatus(this.opts.getContextValue(DEFAULT_STATUS_KEY) as OMBCStatusConfig | undefined)
   }
 
   private setDefaultStatus (status: OMBCStatusConfig): void {
     this.opts.setContextValue(DEFAULT_STATUS_KEY, status)
   }
 
-  // False also for a mode no longer configured, such as one deleted before a redeploy.
   hasDefaultStatus (): boolean {
-    const modeId = this.getDefaultStatus()?.activeOperationModeId
-    return ((this.systemDescription.operationModes || []) as Array<Record<string, unknown>>).some(m => m.id === modeId)
+    return this.getDefaultStatus() !== null
   }
 
   // Resolves a mode identifier from payload down to a configured mode's canonical id.
