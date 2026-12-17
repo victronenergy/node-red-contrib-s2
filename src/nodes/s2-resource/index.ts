@@ -402,10 +402,10 @@ export = function (RED: NodeRedApp): void {
       // having to wire a separate Inject/Confirm node for the common case of "always start
       // in this mode". A redeploy keeps the mode confirmed last, as the device may no longer be
       // in the default mode, unless the default mode itself was changed.
-      const seededModeKey = 's2ResourceSeededDefaultMode'
-      if (config.defaultOperationModeId &&
-          (config.defaultOperationModeId !== node.context().get(seededModeKey) || !controller.hasDefaultStatus())) {
-        node.context().set(seededModeKey, config.defaultOperationModeId)
+      const defaultModeKey = 's2ResourceDefaultMode'
+      const defaultModeChanged = config.defaultOperationModeId !== node.context().get(defaultModeKey)
+      node.context().set(defaultModeKey, config.defaultOperationModeId)
+      if (config.defaultOperationModeId && (defaultModeChanged || !controller.hasDefaultStatus())) {
         controller.handleInput({ payload: { confirmedOperationModeId: config.defaultOperationModeId } }, (err?: Error) => {
           if (err) node.error(`s2-resource: default mode: ${err.message}`)
         })
